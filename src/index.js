@@ -141,8 +141,25 @@ export default {
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin"
     }});
+    // 1AI is intentionally disabled across K-Law. Keep the legacy implementation
+    // and secret name in place for possible future review, but never call the provider.
+    const disabledOneAiRoutes = new Set([
+      "/api/status",
+      "/api/chat",
+      "/api/media-image",
+      "/api/media-audio"
+    ]);
+    if (disabledOneAiRoutes.has(url.pathname)) {
+      return json({
+        ok: false,
+        connected: false,
+        provider: "K-Law",
+        reason: "provider_disabled",
+        error: "سرویس 1AI در K-Law غیرفعال شده است."
+      }, 503, origin);
+    }
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ ok: true, service: "k-law-chat", version: VERSION, provider: "1AI", model: AI_MODEL, api_key_configured: !!String(env.ONEAI_API_KEY || "").trim() }, 200, origin);
+      return json({ ok: true, service: "k-law-chat", version: "k-law-chat-1-oneai-disabled", provider: "K-Law", oneai_enabled: false, api_key_configured: false }, 200, origin);
     }
     if (url.pathname === "/api/status" && request.method === "GET") {
       if (!String(env.ONEAI_API_KEY || "").trim()) {
