@@ -17,6 +17,10 @@
     {
       "binding": "UNITY_SERVICE",
       "service": "k-law-shared-core"
+    },
+    {
+      "binding": "KLAW_API",
+      "service": "k-law"
     }
   ]
 }

@@ -141,8 +141,26 @@ export default {
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin"
     }});
+    // 1AI is disabled. Route chat and media through the main K-Law Worker,
+    // which uses the approved Cloudflare Workers AI/Groq provider chain.
+    if (url.pathname === "/api/status" && request.method === "GET") {
+      return json({ ok: true, connected: !!env.KLAW_API, provider: "K-Law", oneai_enabled: false }, 200, origin);
+    }
+    const mainAiRoutes = new Set(["/api/chat", "/api/media-image", "/api/media-audio"]);
+    if (mainAiRoutes.has(url.pathname) && ["POST"].includes(request.method)) {
+      if (!env.KLAW_API || typeof env.KLAW_API.fetch !== "function") {
+        return json({ ok: false, error: "ارتباط با هوش مصنوعی K-Law برقرار نیست.", provider: "K-Law", oneai_enabled: false }, 503, origin);
+      }
+      const target = new URL(url.pathname + url.search, "https://k-law.internal");
+      const upstream = await env.KLAW_API.fetch(new Request(target.toString(), request));
+      const headers = new Headers(upstream.headers);
+      headers.set("Access-Control-Allow-Origin", origin);
+      headers.set("Vary", "Origin");
+      headers.set("X-K-Law-Provider", "Cloudflare Workers AI/Groq");
+      return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers });
+    }
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ ok: true, service: "k-law-chat", version: VERSION, provider: "1AI", model: AI_MODEL, api_key_configured: !!String(env.ONEAI_API_KEY || "").trim() }, 200, origin);
+      return json({ ok: true, service: "k-law-chat", version: "k-law-chat-2-oneai-disabled", provider: "Cloudflare Workers AI/Groq", oneai_enabled: false, api_key_configured: false }, 200, origin);
     }
     if (url.pathname === "/api/status" && request.method === "GET") {
       if (!String(env.ONEAI_API_KEY || "").trim()) {
